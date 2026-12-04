@@ -3,8 +3,6 @@
 A fast, local Windows app to control your Philips Hue lights, styled after the official Hue app.
 No account, no cloud: HueDesk talks directly to the Hue Bridge on your own network.
 
-[Nederlandse versie](README.nl.md)
-
 <!-- Add a screenshot here, e.g. docs/screenshot.png -->
 <!-- ![HueDesk](docs/screenshot.png) -->
 
