@@ -150,7 +150,6 @@ HueDesk/
 - [x] English, Dutch, French and German interface
 - [ ] Instant updates via the bridge's EventStream instead of polling every 3 seconds
 - [ ] Automatic reconnect and a clear connection status
-- [ ] English interface
 - [ ] Favourite scenes on the home screen
 - [ ] Edit scenes and reorder rooms and lights
 - [ ] Compact mode
