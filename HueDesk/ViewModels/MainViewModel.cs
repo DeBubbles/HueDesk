@@ -182,6 +182,21 @@ public class MainViewModel : ObservableObject
         }
     }
 
+    public bool DesktopShortcut
+    {
+        get => Installer.HasDesktopShortcut;
+        set
+        {
+            try { Installer.SetDesktopShortcut(value); }
+            catch (Exception ex) { Message = Loc.T("shortcut_failed", ex.Message); }
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>HueDesk draait als los bestand (bv. uit Downloads) en kan geïnstalleerd worden.</summary>
+    public bool CanInstall => Installer.CanInstall;
+    public ICommand InstallCommand { get; }
+
     /// <summary>Bv. "3 lampen aan" of "Alles uit", over alle rooms heen.</summary>
     public string LightsOnSummary
     {
@@ -265,6 +280,7 @@ public class MainViewModel : ObservableObject
             Screen = Screen.Settings;
             OnPropertyChanged(nameof(StartWithWindows));
             OnPropertyChanged(nameof(CloseToTray));
+            OnPropertyChanged(nameof(DesktopShortcut));
             OnPropertyChanged(nameof(BridgeIp));
         });
         RePairCommand = new RelayCommand(() =>
@@ -289,6 +305,13 @@ public class MainViewModel : ObservableObject
             new("hk_quick", () => App.Settings.QuickPanelHotKey, v => App.Settings.QuickPanelHotKey = v, StartRecording, SaveHotKey),
             new("hk_alloff", () => App.Settings.AllOffHotKey, v => App.Settings.AllOffHotKey = v, StartRecording, SaveHotKey)
         };
+
+        InstallCommand = new RelayCommand(() =>
+        {
+            var dialog = new InstallWindow { Owner = System.Windows.Application.Current.MainWindow, FromSettings = true };
+            dialog.ShowDialog();
+            if (dialog.Installed) App.RestartInstalled();
+        });
 
         AllOffCommand = new RelayCommand(() =>
         {

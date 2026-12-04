@@ -12,6 +12,9 @@ public class AppSettings
     /// <summary>De melding "HueDesk draait verder naast de klok" is al eens getoond.</summary>
     public bool TrayHintShown { get; set; }
 
+    /// <summary>"Niet meer vragen" aangevinkt bij de vraag om te installeren.</summary>
+    public bool InstallDontAsk { get; set; }
+
     /// <summary>Taal van de interface: en, nl, fr of de. Standaard Engels.</summary>
     public string Language { get; set; } = "en";
 

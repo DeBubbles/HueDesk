@@ -482,6 +482,25 @@
                             </StackPanel>
                             <ToggleButton Style="{StaticResource Switch}" IsChecked="{Binding CloseToTray}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                         </Grid>
+                        <Border Height="1" Background="{StaticResource Border}"/>
+                        <Grid Style="{StaticResource SettingsRow}">
+                            <StackPanel Margin="0,0,70,0">
+                                <TextBlock Text="{l:T desktop_shortcut}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{l:T desktop_shortcut_help}" Foreground="{StaticResource SubText}" FontSize="12" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <ToggleButton Style="{StaticResource Switch}" IsChecked="{Binding DesktopShortcut}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                        <StackPanel Visibility="{Binding CanInstall, Converter={StaticResource BoolToVisibility}}">
+                            <Border Height="1" Background="{StaticResource Border}"/>
+                            <Grid Style="{StaticResource SettingsRow}">
+                                <StackPanel Margin="0,0,150,0">
+                                    <TextBlock Text="{l:T not_installed}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{l:T not_installed_help}" Foreground="{StaticResource SubText}" FontSize="12" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <Button Style="{StaticResource AccentButton}" Content="{l:T install_dots}" Padding="12,6" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                        Command="{Binding InstallCommand}"/>
+                            </Grid>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 

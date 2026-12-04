@@ -29,16 +29,15 @@ jobs:
           dotnet publish HueDesk/HueDesk.csproj -c Release -r win-x64 --self-contained true `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:EnableCompressionInSingleFile=true -p:DebugType=none @extra -o publish
-          Rename-Item publish/HueDesk.exe "HueDesk-win-x64.exe"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: HueDesk-win-x64
-          path: publish/HueDesk-win-x64.exe
+          name: HueDesk
+          path: publish/HueDesk.exe
 
       - name: GitHub Release
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          files: publish/HueDesk-win-x64.exe
+          files: publish/HueDesk.exe
           generate_release_notes: true

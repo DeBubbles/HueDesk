@@ -12,6 +12,7 @@ public partial class App : Application
 {
     private const string InstanceName = "HueDesk.SingleInstance";
     private const string ShowEventName = "HueDesk.ShowWindow";
+    private const string ExitEventName = "HueDesk.Exit";
 
     public static MainViewModel? MainVm { get; private set; }
     public static AppSettings Settings { get; private set; } = new();
@@ -20,6 +21,7 @@ public partial class App : Application
 
     private Mutex? _instanceMutex;
     private EventWaitHandle? _showEvent;
+    private EventWaitHandle? _exitEvent;
     private MainWindow? _mainWindow;
     private QuickWindow? _quickWindow;
     private TrayIcon? _tray;
@@ -28,29 +30,77 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        Settings = AppSettings.Load();
+        Localization.Loc.Instance.SetLanguage(Settings.Language);
+
+        if (HasArg(e, "--uninstall"))
+        {
+            RunUninstall();
+            return;
+        }
+
+        // "--tray" = gestart met Windows: enkel het icoon, geen venster.
+        bool startHidden = HasArg(e, "--tray");
+        bool sameVersionInstalled = Installer.CanInstall && Installer.InstalledVersion == Installer.CurrentVersion;
+        bool offerInstall = Installer.CanInstall && !startHidden && !sameVersionInstalled
+                            && (Installer.IsInstalled || !Settings.InstallDontAsk);
 
         // Maar één HueDesk tegelijk: een tweede start toont gewoon het bestaande venster.
         _instanceMutex = new Mutex(true, InstanceName, out bool isFirst);
         if (!isFirst)
         {
-            try { EventWaitHandle.OpenExisting(ShowEventName).Set(); } catch { /* eerste instantie sluit net af */ }
+            // Nieuwe versie gedownload terwijl HueDesk draait: de oude laten afsluiten zodat we kunnen bijwerken.
+            if (!(offerInstall && Installer.IsInstalled && TakeOverRunningInstance()))
+            {
+                SignalRunningInstance(ShowEventName);
+                Shutdown();
+                return;
+            }
+        }
+
+        if (sameVersionInstalled && !startHidden)
+        {
+            // Een losse kopie van dezelfde versie die al geïnstalleerd is: gewoon de geïnstalleerde starten.
+            ReleaseInstance();
+            Installer.StartInstalled();
             Shutdown();
             return;
         }
+
+        if (offerInstall)
+        {
+            var dialog = new InstallWindow();
+            dialog.ShowDialog();
+            if (dialog.Installed)
+            {
+                ReleaseInstance();
+                Installer.StartInstalled();
+                Shutdown();
+                return;
+            }
+            if (!Installer.IsInstalled && dialog.DontAskAgain)
+            {
+                Settings.InstallDontAsk = true; // installeren kan nog via Instellingen
+                Settings.Save();
+            }
+        }
+
         _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
+        _exitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ExitEventName);
         var listener = new Thread(() =>
         {
-            while (_showEvent.WaitOne())
+            var handles = new WaitHandle[] { _showEvent, _exitEvent };
+            while (true)
             {
+                int which = WaitHandle.WaitAny(handles);
                 if (IsExiting) return;
-                Dispatcher.BeginInvoke(new Action(ShowMainWindow));
+                if (which == 0) Dispatcher.BeginInvoke(new Action(ShowMainWindow));
+                else Dispatcher.BeginInvoke(new Action(ExitApp));
             }
         }) { IsBackground = true };
         listener.Start();
 
-        ShutdownMode = ShutdownMode.OnExplicitShutdown;
-        Settings = AppSettings.Load();
-        Localization.Loc.Instance.SetLanguage(Settings.Language);
         try { Autostart.RefreshPath(); } catch { /* geen toegang tot het register: niet erg */ }
 
         MainVm = new MainViewModel();
@@ -73,12 +123,70 @@ public partial class App : Application
         _hotKeys = new HotKeys();
         string? hotKeyError = RegisterHotKeys();
 
-        // "--tray" = gestart met Windows: enkel het icoon, geen venster.
-        bool startHidden = e.Args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));
         if (!startHidden) _mainWindow.Show();
 
         await MainVm.StartAsync();
         if (hotKeyError != null) MainVm.ShowMessage(hotKeyError);
+    }
+
+    private static bool HasArg(StartupEventArgs e, string arg) =>
+        e.Args.Any(a => a.Equals(arg, StringComparison.OrdinalIgnoreCase));
+
+    // ===== Installeren en verwijderen =====
+
+    private static void SignalRunningInstance(string eventName)
+    {
+        try { EventWaitHandle.OpenExisting(eventName).Set(); } catch { /* draait niet (meer) */ }
+    }
+
+    /// <summary>Vraagt de draaiende HueDesk om af te sluiten en neemt het daarna over. False als dat niet lukt.</summary>
+    private bool TakeOverRunningInstance()
+    {
+        SignalRunningInstance(ExitEventName);
+        try
+        {
+            return _instanceMutex!.WaitOne(TimeSpan.FromSeconds(10));
+        }
+        catch (AbandonedMutexException)
+        {
+            return true; // de andere is afgesloten zonder de mutex vrij te geven: nu is hij van ons
+        }
+    }
+
+    private void ReleaseInstance()
+    {
+        try { _instanceMutex?.ReleaseMutex(); } catch { /* niet van ons */ }
+        _instanceMutex?.Dispose();
+        _instanceMutex = null;
+    }
+
+    /// <summary>Gestart door Windows-instellingen → Apps → HueDesk → Verwijderen.</summary>
+    private void RunUninstall()
+    {
+        MessageBoxResult answer = MessageBox.Show(Localization.Loc.T("uninstall_confirm"), "HueDesk",
+            MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer == MessageBoxResult.Yes)
+        {
+            _instanceMutex = new Mutex(true, InstanceName, out bool isFirst);
+            if (!isFirst) TakeOverRunningInstance();
+            Installer.Uninstall();
+            ReleaseInstance();
+            MessageBox.Show(Localization.Loc.T("uninstall_done"), "HueDesk", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        Shutdown();
+    }
+
+    /// <summary>Na installeren vanuit Instellingen: deze kopie sluiten en de geïnstalleerde starten.</summary>
+    public static void RestartInstalled()
+    {
+        if (Current is not App app) return;
+        IsExiting = true;
+        app._hotKeys?.Dispose();
+        app._tray?.Dispose();
+        app.ReleaseInstance();
+        Installer.StartInstalled();
+        app._showEvent?.Set();
+        app.Shutdown();
     }
 
     // ===== Sneltoetsen =====
@@ -137,6 +245,7 @@ public partial class App : Application
         _hotKeys?.Dispose();
         _tray?.Dispose();
         _showEvent?.Set(); // luisterthread laten stoppen
+        ReleaseInstance(); // een nieuwe versie die op ons wacht, kan meteen verder
         Shutdown();
     }
 

@@ -3,21 +3,23 @@
 A fast, local Windows app to control your Philips Hue lights, styled after the official Hue app.
 No account, no cloud: HueDesk talks directly to the Hue Bridge on your own network.
 
-[Nederlandse versie](README.nl.md)
-
 <!-- Add a screenshot here, e.g. docs/screenshot.png -->
 <!-- ![HueDesk](docs/screenshot.png) -->
 
 ## Download
 
-1. Go to [**Releases**](../../releases/latest) and download `HueDesk-win-x64.exe`.
-2. Double-click it. Nothing to install: .NET is included in the file.
+1. Go to [**Releases**](../../releases/latest) and download `HueDesk.exe`.
+2. Double-click it. HueDesk offers to install itself: it goes into the Start menu, with an optional desktop
+   shortcut. No administrator rights needed, and .NET is included in the file.
+   Prefer a portable app? Click **Just run it**.
 3. Follow the steps on screen to connect your Hue Bridge (see [First start](#first-start)).
+
+**Updating:** download the new exe and double-click it. HueDesk closes the old version and offers to replace it;
+your settings and bridge connection are kept.
+**Uninstalling:** Windows Settings → Apps → HueDesk → Uninstall.
 
 Windows may show **"Windows protected your PC"** the first time, because the app isn't signed with a
 paid certificate. Click **More info → Run anyway**. You only need to do this once.
-
-Tip: put the exe in a fixed place (e.g. `Documents\HueDesk`) before turning on *Start with Windows*.
 
 ## Why?
 
@@ -86,7 +88,7 @@ Requires the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), e.g
 with the ".NET desktop development" workload.
 
 ```powershell
-git clone https://github.com/<your-username>/HueDesk.git
+git clone https://github.com/DeBubbles/HueDesk.git
 cd HueDesk
 dotnet run --project HueDesk
 ```
@@ -101,8 +103,8 @@ The GitHub Actions workflow in `.github/workflows/release.yml` builds the exe an
 whenever you push a version tag:
 
 ```powershell
-git tag v0.4.0
-git push origin v0.4.0
+git tag v0.5.0
+git push origin v0.5.0
 ```
 
 ## Where is data stored?
