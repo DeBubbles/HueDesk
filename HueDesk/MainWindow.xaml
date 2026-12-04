@@ -1,0 +1,568 @@
+<Window x:Class="HueDesk.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:HueDesk.Controls"
+        xmlns:vm="clr-namespace:HueDesk.ViewModels"
+        xmlns:l="clr-namespace:HueDesk.Localization"
+        xmlns:hue="clr-namespace:HueDesk.Hue"
+        Title="HueDesk" Icon="app.ico" Width="1180" Height="780" MinWidth="760" MinHeight="520"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource Bg}" Foreground="{StaticResource Text}"
+        FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="14">
+
+    <Window.Resources>
+
+        <!-- ===== Room-tegel op het hoofdscherm ===== -->
+        <DataTemplate x:Key="RoomCard" DataType="{x:Type vm:RoomViewModel}">
+            <Border Width="300" Height="150" Margin="0,0,16,16" CornerRadius="18" Background="{Binding CardBrush}" ClipToBounds="True">
+                <Grid>
+                <Button Style="{StaticResource CardButton}" ToolTip="{l:T room_open_tooltip}"
+                        Command="{Binding DataContext.OpenRoomCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        CommandParameter="{Binding}"/>
+                <Grid Margin="18,14,18,16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel IsHitTestVisible="False" Margin="0,0,60,0">
+                        <controls:LineIcon Data="{Binding Icon}" Stroke="{Binding CardForeground}" Width="24" Height="24"
+                                           VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <TextBlock Text="{Binding Name}" FontSize="19" FontWeight="SemiBold" Foreground="{Binding CardForeground}"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ToggleButton Style="{StaticResource Switch}" IsChecked="{Binding IsOn}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                    <TextBlock IsHitTestVisible="False" Grid.Row="1" Text="{Binding LightsSummary}" FontSize="13" Foreground="{Binding CardForeground}" Opacity="0.8" Margin="0,2,0,0"/>
+                    <Slider Grid.Row="3" Style="{StaticResource BrightnessSlider}" Value="{Binding Brightness}" IsEnabled="{Binding IsOn}"/>
+                </Grid>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- ===== Scene-kaartje in een room ===== -->
+        <DataTemplate x:Key="SceneCard" DataType="{x:Type vm:SceneViewModel}">
+            <Border x:Name="Card" Width="150" Height="96" Margin="0,0,12,12" CornerRadius="14" Background="{Binding PreviewBrush}"
+                    BorderBrush="White" BorderThickness="0"
+                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                <Border.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="{l:T activate}" Command="{Binding RecallCommand}"/>
+                        <MenuItem Header="{l:T delete}"
+                                  Command="{Binding PlacementTarget.Tag.DeleteSceneCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                  CommandParameter="{Binding}"/>
+                    </ContextMenu>
+                </Border.ContextMenu>
+                <Grid>
+                    <Button Style="{StaticResource CardButton}" Command="{Binding RecallCommand}" ToolTip="{l:T scene_tooltip}"/>
+                    <Border CornerRadius="0,0,12,12" VerticalAlignment="Bottom" Background="#88000000" Padding="10,6" IsHitTestVisible="False">
+                        <TextBlock IsHitTestVisible="False" Text="{Binding Name}" Foreground="White" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    </Border>
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                    <Setter TargetName="Card" Property="BorderThickness" Value="3"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- ===== Lamp-tegel in een room ===== -->
+        <DataTemplate x:Key="LightCard" DataType="{x:Type vm:LightViewModel}">
+            <Border x:Name="Card" Width="230" Height="128" Margin="0,0,14,14" CornerRadius="16" Background="{Binding DisplayBrush}">
+                <Grid>
+                <Button Style="{StaticResource CardButton}" ToolTip="{l:T light_tooltip}"
+                        Command="{Binding DataContext.OpenLightCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        CommandParameter="{Binding}"/>
+                <Grid Margin="14,12,14,14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock IsHitTestVisible="False" Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap"
+                               MaxHeight="40" TextTrimming="CharacterEllipsis" Margin="0,0,56,0">
+                        <TextBlock.Effect>
+                            <DropShadowEffect BlurRadius="4" ShadowDepth="0" Opacity="0.8"/>
+                        </TextBlock.Effect>
+                    </TextBlock>
+                    <ToggleButton Style="{StaticResource Switch}" IsChecked="{Binding IsOn}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">
+                        <controls:LineIcon Data="{Binding Icon}" Stroke="White" Width="26" Height="26"
+                                           VerticalAlignment="Center" Margin="0,0,10,0">
+                            <controls:LineIcon.Effect>
+                                <DropShadowEffect BlurRadius="4" ShadowDepth="0" Opacity="0.6"/>
+                            </controls:LineIcon.Effect>
+                        </controls:LineIcon>
+                        <!-- Echte kleurpunten van de lamp (gradient) -->
+                        <ItemsControl ItemsSource="{Binding GradientPoints}" VerticalAlignment="Center"
+                                      Visibility="{Binding IsGradient, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Ellipse Width="10" Height="10" Margin="0,0,4,0" Fill="{Binding Brush}" Stroke="White" StrokeThickness="1.2"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                    <Slider Grid.Row="2" Style="{StaticResource BrightnessSlider}" Value="{Binding Brightness}" IsEnabled="{Binding IsOn}"/>
+                </Grid>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- ===== Kleurpunt van een gradient-lamp ===== -->
+        <DataTemplate x:Key="GradientPoint" DataType="{x:Type vm:GradientPointViewModel}">
+            <Grid Margin="0,0,8,8">
+                <Ellipse x:Name="Ring" Width="40" Height="40" Stroke="White" StrokeThickness="0"/>
+                <Ellipse Width="32" Height="32" Fill="{Binding Brush}"/>
+                <Button Style="{StaticResource CardButton}" ToolTip="{l:T point_tooltip}"
+                        Command="{Binding DataContext.SelectedLight.SelectPointCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        CommandParameter="{Binding}"/>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter TargetName="Ring" Property="StrokeThickness" Value="3"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- ===== Sjabloon in de scene-bibliotheek ===== -->
+        <DataTemplate x:Key="TemplateCard" DataType="{x:Type vm:SceneTemplateViewModel}">
+            <Border Width="156" Height="72" Margin="0,0,12,12" CornerRadius="12" Background="{Binding PreviewBrush}">
+                <Grid>
+                    <Button Style="{StaticResource CardButton}" ToolTip="{l:T template_tooltip}"
+                            Command="{Binding DataContext.AddTemplateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                            CommandParameter="{Binding}"/>
+                    <Border CornerRadius="0,0,10,10" VerticalAlignment="Bottom" Background="#88000000" Padding="10,5" IsHitTestVisible="False">
+                        <TextBlock Text="{Binding Name}" Foreground="White" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    </Border>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <ItemsPanelTemplate x:Key="Wrap">
+            <WrapPanel/>
+        </ItemsPanelTemplate>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ===== Bovenbalk ===== -->
+        <Grid Margin="24,18,24,4">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource IconButton}" Content="&#xE72B;" FontFamily="Segoe MDL2 Assets" FontSize="16"
+                        Command="{Binding BackCommand}" Margin="-8,0,8,0" ToolTip="{l:T back_tooltip}"
+                        Visibility="{Binding Screen, Converter={StaticResource EqualsToVisibility}, ConverterParameter=Room|Settings}"/>
+                <TextBlock Style="{StaticResource H1}" VerticalAlignment="Center" Text="{Binding Title}"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <TextBlock Text="{Binding LightsOnSummary}" Foreground="{StaticResource SubText}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <Button Style="{StaticResource FlatButton}" Content="{l:T all_off}" Padding="12,6" Margin="0,0,16,0" VerticalAlignment="Center"
+                        Command="{Binding AllOffCommand}" ToolTip="{l:T all_off_tooltip}"/>
+                <TextBlock Text="{Binding BridgeName}" Foreground="{StaticResource SubText}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <Button Style="{StaticResource IconButton}" Content="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="15"
+                        Command="{Binding RefreshCommand}" ToolTip="{l:T refresh}"/>
+                <Button Style="{StaticResource IconButton}" Content="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="15"
+                        Command="{Binding OpenSettingsCommand}" ToolTip="{l:T settings}"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- ===== Laden ===== -->
+        <TextBlock Grid.Row="1" Text="{l:T connecting}" Foreground="{StaticResource SubText}" FontSize="16"
+                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Visibility="{Binding Screen, Converter={StaticResource EqualsToVisibility}, ConverterParameter=Loading}"/>
+
+        <!-- ===== Koppelen (eerste start of opnieuw koppelen) ===== -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                      Visibility="{Binding Screen, Converter={StaticResource EqualsToVisibility}, ConverterParameter=Pairing}">
+        <Border Width="540" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="32,28" CornerRadius="18" Margin="0,12,0,24"
+                Background="{StaticResource Surface}">
+            <StackPanel>
+                <controls:LineIcon Data="{x:Static hue:Icons.Bridge}" Stroke="{StaticResource Accent}" Width="56" Height="56" StrokeThickness="1.4"
+                                   HorizontalAlignment="Left"/>
+                <TextBlock Text="{Binding PairTitle}" FontSize="24" FontWeight="SemiBold" Margin="0,14,0,0"/>
+                <TextBlock Text="{l:T pair_intro}"
+                           Foreground="{StaticResource SubText}" TextWrapping="Wrap" Margin="0,6,0,18"/>
+
+                <!-- Stappen -->
+                <StackPanel Margin="0,0,0,16">
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Width="26" Height="26" CornerRadius="13" Background="{StaticResource SurfaceHover}" VerticalAlignment="Top">
+                            <TextBlock Text="1" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Grid.Column="1" Text="{l:T pair_step1}" TextWrapping="Wrap" Margin="12,3,0,0"/>
+                    </Grid>
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Width="26" Height="26" CornerRadius="13" Background="{StaticResource SurfaceHover}" VerticalAlignment="Top">
+                            <TextBlock Text="2" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Grid.Column="1" Text="{l:T pair_step2}" TextWrapping="Wrap" Margin="12,3,0,0"/>
+                    </Grid>
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Width="26" Height="26" CornerRadius="13" Background="{StaticResource SurfaceHover}" VerticalAlignment="Top">
+                            <TextBlock Text="3" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Grid.Column="1" Text="{l:T pair_step3}" TextWrapping="Wrap" Margin="12,3,0,0"/>
+                    </Grid>
+                </StackPanel>
+
+                <!-- Status -->
+                <Border Background="{StaticResource Bg}" CornerRadius="10" Padding="14,12">
+                    <StackPanel>
+                        <TextBlock Text="{Binding PairStatus}" TextWrapping="Wrap"/>
+                        <StackPanel Visibility="{Binding IsPairing, Converter={StaticResource BoolToVisibility}}" Margin="0,10,0,0">
+                            <ProgressBar Height="6" Minimum="0" Maximum="{Binding PairSecondsTotal, Mode=OneWay}" Value="{Binding PairSecondsLeft, Mode=OneWay}"
+                                         Foreground="{StaticResource Accent}" Background="{StaticResource Border}" BorderThickness="0"/>
+                            <TextBlock Foreground="{StaticResource SubText}" FontSize="12" Margin="0,4,0,0">
+                                <Run Text="{Binding PairWaitingText, Mode=OneWay}"/>
+                            </TextBlock>
+                        </StackPanel>
+                        <ProgressBar Height="6" IsIndeterminate="True" Margin="0,10,0,0"
+                                     Foreground="{StaticResource Accent}" Background="{StaticResource Border}" BorderThickness="0"
+                                     Visibility="{Binding IsSearching, Converter={StaticResource BoolToVisibility}}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Meerdere bridges: kies er een -->
+                <ItemsControl ItemsSource="{Binding FoundBridges}" Margin="0,12,0,0"
+                              Visibility="{Binding HasMultipleBridges, Converter={StaticResource BoolToVisibility}}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Style="{StaticResource FlatButton}" Background="{StaticResource SurfaceHover}" Margin="0,0,8,8" Padding="12,6"
+                                    Content="{Binding}" CommandParameter="{Binding}"
+                                    Command="{Binding DataContext.SelectBridgeCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Text="{l:T pair_ip_label}" Foreground="{StaticResource SubText}" FontSize="12" Margin="0,16,0,4"/>
+                <TextBox Text="{Binding PairIp, UpdateSourceTrigger=PropertyChanged}"/>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                    <Button Style="{StaticResource FlatButton}" Background="{StaticResource SurfaceHover}" Content="{l:T cancel}" Command="{Binding CancelPairCommand}" Margin="0,0,10,0"
+                            Visibility="{Binding HasBridge, Converter={StaticResource BoolToVisibility}}"/>
+                    <Button Style="{StaticResource FlatButton}" Background="{StaticResource SurfaceHover}" Content="{l:T search_again}" Command="{Binding DiscoverCommand}" Margin="0,0,10,0"/>
+                    <Button Style="{StaticResource AccentButton}" Content="{l:T connect}" Command="{Binding PairCommand}"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+        </ScrollViewer>
+
+        <!-- ===== Hoofdscherm: alle rooms en zones ===== -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,0,8,0"
+                      Visibility="{Binding Screen, Converter={StaticResource EqualsToVisibility}, ConverterParameter=Home}">
+            <StackPanel Margin="0,0,0,24">
+                <TextBlock Text="{l:T rooms}" Style="{StaticResource H2}"/>
+                <ItemsControl ItemsSource="{Binding Rooms}" ItemTemplate="{StaticResource RoomCard}" ItemsPanel="{StaticResource Wrap}"/>
+                <TextBlock Text="{l:T zones}" Style="{StaticResource H2}" Visibility="{Binding HasZones, Converter={StaticResource BoolToVisibility}}"/>
+                <ItemsControl ItemsSource="{Binding Zones}" ItemTemplate="{StaticResource RoomCard}" ItemsPanel="{StaticResource Wrap}"/>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ===== Room: scenes + lampen, rechts het kleurpaneel ===== -->
+        <Grid Grid.Row="1" Visibility="{Binding Screen, Converter={StaticResource EqualsToVisibility}, ConverterParameter=Room}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,0,8,0">
+                <StackPanel Margin="0,4,0,24" DataContext="{Binding CurrentRoom}">
+                    <!-- Room aan/uit en dimmen -->
+                    <Border CornerRadius="18" Background="{Binding CardBrush}" Padding="20,16" Margin="0,6,16,0" MaxWidth="760" HorizontalAlignment="Left" Width="620">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{Binding LightsSummary}" Foreground="{Binding CardForeground}" FontSize="14" Margin="0,0,0,10"/>
+                                <Slider Style="{StaticResource BrightnessSlider}" Value="{Binding Brightness}" IsEnabled="{Binding IsOn}"/>
+                            </StackPanel>
+                            <ToggleButton Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding IsOn}" VerticalAlignment="Top" Margin="16,0,0,0"/>
+                        </Grid>
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{l:T scenes}" Style="{StaticResource H2}"/>
+                        <Button Style="{StaticResource FlatButton}" Content="{l:T add}" Padding="12,5" Margin="14,0,0,0" VerticalAlignment="Center"
+                                Command="{Binding DataContext.OpenLibraryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                ToolTip="{l:T add_scene_tooltip}"/>
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Scenes}" ItemTemplate="{StaticResource SceneCard}" ItemsPanel="{StaticResource Wrap}"/>
+                    <TextBlock Text="{l:T no_scenes}" Foreground="{StaticResource SubText}" Margin="4,0,0,0"
+                               Visibility="{Binding Scenes.Count, Converter={StaticResource EqualsToVisibility}, ConverterParameter=0}"/>
+
+                    <TextBlock Text="{l:T lights}" Style="{StaticResource H2}"/>
+                    <ItemsControl ItemsSource="{Binding Lights}" ItemTemplate="{StaticResource LightCard}" ItemsPanel="{StaticResource Wrap}"/>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Kleurpaneel van de geselecteerde lamp -->
+            <Border Grid.Column="1" Width="380" Background="{StaticResource Surface}" CornerRadius="18" Margin="0,6,24,24" Padding="22"
+                    Visibility="{Binding SelectedLight, Converter={StaticResource NullToVisibility}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" DataContext="{Binding SelectedLight}">
+                    <StackPanel>
+                        <Grid>
+                            <TextBlock Text="{Binding Name}" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,90,0" VerticalAlignment="Center"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <ToggleButton Style="{StaticResource Switch}" IsChecked="{Binding IsOn}" VerticalAlignment="Center"/>
+                                <Button Style="{StaticResource IconButton}" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="6,0,-8,0"
+                                        Command="{Binding DataContext.CloseLightCommand, RelativeSource={RelativeSource AncestorType=Window}}" ToolTip="{l:T close}"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,18,0,0">
+                            <TextBlock Text="{l:T brightness}" Foreground="{StaticResource SubText}"/>
+                            <TextBlock Text="{Binding Brightness, Converter={StaticResource Percent}}" Foreground="{StaticResource SubText}" HorizontalAlignment="Right"/>
+                        </Grid>
+                        <Slider Style="{StaticResource BrightnessSlider}" Value="{Binding Brightness}" Margin="0,8,0,0"/>
+
+                        <!-- Gradient: meerdere kleuren per lamp -->
+                        <StackPanel Visibility="{Binding IsGradient, Converter={StaticResource BoolToVisibility}}" Margin="0,22,0,0">
+                            <Grid>
+                                <TextBlock Text="{l:T color_points}" Foreground="{StaticResource SubText}"/>
+                                <TextBlock Text="{Binding PointsSummary}" Foreground="{StaticResource SubText}" FontSize="12" HorizontalAlignment="Right" Opacity="0.8"/>
+                            </Grid>
+                            <TextBlock Text="{l:T color_points_help}" Foreground="{StaticResource SubText}"
+                                       FontSize="12" TextWrapping="Wrap" Margin="0,2,0,10" Opacity="0.8"/>
+                            <WrapPanel>
+                                <Button Style="{StaticResource FlatButton}" Content="{l:T whole_light}" Command="{Binding SelectWholeLightCommand}" Margin="0,0,10,8" Padding="12,8"/>
+                                <ItemsControl ItemsSource="{Binding GradientPoints}" ItemTemplate="{StaticResource GradientPoint}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                                <Button Style="{StaticResource IconButton}" Content="+" Command="{Binding AddPointCommand}" ToolTip="{l:T add_point}"/>
+                                <Button Style="{StaticResource IconButton}" Content="&#x2212;" Command="{Binding RemovePointCommand}" ToolTip="{l:T remove_point}"/>
+                            </WrapPanel>
+                        </StackPanel>
+
+                        <!-- Kleur -->
+                        <StackPanel Visibility="{Binding SupportsColor, Converter={StaticResource BoolToVisibility}}" Margin="0,22,0,0">
+                            <TextBlock Text="{l:T color}" Foreground="{StaticResource SubText}"/>
+                            <controls:ColorWheel Width="290" Height="290" Margin="0,12,0,0" HorizontalAlignment="Center"
+                                                 SelectedColor="{Binding PickerColor, Mode=OneWay}"
+                                                 Command="{Binding PickColorCommand}"/>
+                        </StackPanel>
+
+                        <!-- Wit -->
+                        <StackPanel Visibility="{Binding SupportsWhite, Converter={StaticResource BoolToVisibility}}" Margin="0,22,0,0">
+                            <Grid>
+                                <TextBlock Text="{l:T white}" Foreground="{StaticResource SubText}"/>
+                                <TextBlock Text="{l:T warm_cool}" Foreground="{StaticResource SubText}" FontSize="12" HorizontalAlignment="Right" Opacity="0.8"/>
+                            </Grid>
+                            <controls:WhiteBar Height="28" Margin="0,10,0,0"
+                                               Mirek="{Binding Mirek, Mode=OneWay}" Minimum="{Binding MirekMin}" Maximum="{Binding MirekMax}"
+                                               Command="{Binding PickMirekCommand}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <!-- Scene-bibliotheek -->
+            <Border Grid.Column="1" Width="380" Background="{StaticResource Surface}" CornerRadius="18" Margin="0,6,24,24" Padding="22"
+                    Visibility="{Binding IsLibraryOpen, Converter={StaticResource BoolToVisibility}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <Grid>
+                            <TextBlock Text="{l:T add_scene}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <Button Style="{StaticResource IconButton}" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,-8,0"
+                                    HorizontalAlignment="Right" Command="{Binding CloseLibraryCommand}" ToolTip="{l:T close}"/>
+                        </Grid>
+
+                        <TextBlock Text="{l:T name_optional}" Foreground="{StaticResource SubText}" FontSize="12" Margin="0,18,0,4"/>
+                        <TextBox Text="{Binding NewSceneName, UpdateSourceTrigger=PropertyChanged}" MaxLength="28"/>
+
+                        <Button Style="{StaticResource AccentButton}" Content="{l:T save_current}" Margin="0,14,0,0" HorizontalAlignment="Stretch"
+                                Command="{Binding SaveCurrentCommand}"
+                                ToolTip="{l:T save_current_tooltip}"/>
+
+                        <TextBlock Text="{l:T busy}" Foreground="{StaticResource SubText}" Margin="0,10,0,0"
+                                   Visibility="{Binding Busy, Converter={StaticResource BoolToVisibility}}"/>
+
+                        <TextBlock Text="{l:T white}" Foreground="{StaticResource SubText}" Margin="0,22,0,10"/>
+                        <ItemsControl ItemsSource="{Binding WhiteTemplates}" ItemTemplate="{StaticResource TemplateCard}" ItemsPanel="{StaticResource Wrap}"/>
+
+                        <TextBlock Text="{l:T colors}" Foreground="{StaticResource SubText}" Margin="0,10,0,4"/>
+                        <TextBlock Text="{l:T colors_help}" Foreground="{StaticResource SubText}"
+                                   FontSize="12" Opacity="0.8" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                        <ItemsControl ItemsSource="{Binding ColorTemplates}" ItemTemplate="{StaticResource TemplateCard}" ItemsPanel="{StaticResource Wrap}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <!-- ===== Instellingen ===== -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,0,8,0"
+                      Visibility="{Binding Screen, Converter={StaticResource EqualsToVisibility}, ConverterParameter=Settings}">
+            <StackPanel Margin="0,4,0,24" MaxWidth="640" HorizontalAlignment="Left" Width="620">
+                <StackPanel.Resources>
+                    <Style TargetType="Border" x:Key="SettingsCard">
+                        <Setter Property="Background" Value="{StaticResource Surface}"/>
+                        <Setter Property="CornerRadius" Value="14"/>
+                        <Setter Property="Padding" Value="20,6"/>
+                        <Setter Property="Margin" Value="0,0,0,8"/>
+                    </Style>
+                    <Style TargetType="Grid" x:Key="SettingsRow">
+                        <Setter Property="Margin" Value="0,12"/>
+                    </Style>
+                </StackPanel.Resources>
+
+                <TextBlock Text="{l:T general}" Style="{StaticResource H2}"/>
+                <Border Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                        <Grid Style="{StaticResource SettingsRow}">
+                            <TextBlock Text="{l:T language}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <ItemsControl ItemsSource="{Binding Languages}" HorizontalAlignment="Right" Margin="120,0,0,0">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel HorizontalAlignment="Right"/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:LanguageItemViewModel}">
+                                        <Button Content="{Binding Name}" Command="{Binding SelectCommand}" Padding="12,6" Margin="6,2,0,2">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource FlatButton}">
+                                                    <Setter Property="Background" Value="{StaticResource SurfaceHover}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                            <Setter Property="Background" Value="{StaticResource Accent}"/>
+                                                            <Setter Property="Cursor" Value="Arrow"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Grid>
+                        <Border Height="1" Background="{StaticResource Border}"/>
+                        <Grid Style="{StaticResource SettingsRow}">
+                            <StackPanel Margin="0,0,70,0">
+                                <TextBlock Text="{l:T start_windows}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{l:T start_windows_help}" Foreground="{StaticResource SubText}" FontSize="12" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <ToggleButton Style="{StaticResource Switch}" IsChecked="{Binding StartWithWindows}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Border Height="1" Background="{StaticResource Border}"/>
+                        <Grid Style="{StaticResource SettingsRow}">
+                            <StackPanel Margin="0,0,70,0">
+                                <TextBlock Text="{l:T close_tray}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{l:T close_tray_help}" Foreground="{StaticResource SubText}" FontSize="12" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <ToggleButton Style="{StaticResource Switch}" IsChecked="{Binding CloseToTray}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="{l:T hotkeys}" Style="{StaticResource H2}"/>
+                <Border Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                        <ItemsControl ItemsSource="{Binding HotKeySettings}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:HotKeySettingViewModel}">
+                                    <Grid Style="{StaticResource SettingsRow}">
+                                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center"/>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <Button Content="{Binding Display}" MinWidth="150" Padding="12,6"
+                                                    Command="{Binding RecordCommand}" ToolTip="{l:T hk_record_tooltip}">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource FlatButton}">
+                                                        <Setter Property="Background" Value="{StaticResource SurfaceHover}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsRecording}" Value="True">
+                                                                <Setter Property="Background" Value="{StaticResource Accent}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                            <Button Style="{StaticResource IconButton}" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="11"
+                                                    Margin="4,0,-8,0" Command="{Binding ClearCommand}" ToolTip="{l:T hk_clear_tooltip}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{l:T hk_help}"
+                                   Foreground="{StaticResource SubText}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="{l:T bridge}" Style="{StaticResource H2}"/>
+                <Border Style="{StaticResource SettingsCard}">
+                    <StackPanel>
+                        <Grid Style="{StaticResource SettingsRow}">
+                            <TextBlock Text="{l:T name}"/>
+                            <TextBlock Text="{Binding BridgeName}" Foreground="{StaticResource SubText}" HorizontalAlignment="Right"/>
+                        </Grid>
+                        <Border Height="1" Background="{StaticResource Border}"/>
+                        <Grid Style="{StaticResource SettingsRow}">
+                            <TextBlock Text="{l:T ip_address}"/>
+                            <TextBlock Text="{Binding BridgeIp}" Foreground="{StaticResource SubText}" HorizontalAlignment="Right"/>
+                        </Grid>
+                        <Border Height="1" Background="{StaticResource Border}"/>
+                        <Grid Style="{StaticResource SettingsRow}">
+                            <StackPanel Margin="0,0,150,0">
+                                <TextBlock Text="{l:T reconnect}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{l:T reconnect_help}" Foreground="{StaticResource SubText}" FontSize="12" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Button Style="{StaticResource FlatButton}" Content="{l:T connect_dots}" Padding="12,6" Background="{StaticResource SurfaceHover}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                    Command="{Binding RePairCommand}"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="{l:T about}" Style="{StaticResource H2}"/>
+                <Border Style="{StaticResource SettingsCard}">
+                    <Grid Style="{StaticResource SettingsRow}">
+                        <TextBlock Text="HueDesk"/>
+                        <TextBlock Foreground="{StaticResource SubText}" HorizontalAlignment="Right">
+                            <Run Text="{Binding VersionText, Mode=OneWay}"/>
+                        </TextBlock>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ===== Meldingen ===== -->
+        <Border Grid.Row="2" Background="#FF5A1E1E" Padding="24,8"
+                Visibility="{Binding Message, Converter={StaticResource NullToVisibility}}">
+            <Grid>
+                <TextBlock Text="{Binding Message}" Foreground="White" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,40,0"/>
+                <Button Style="{StaticResource IconButton}" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="12" Width="30" Height="30"
+                        HorizontalAlignment="Right" Command="{Binding DismissMessageCommand}" ToolTip="{l:T dismiss}"/>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

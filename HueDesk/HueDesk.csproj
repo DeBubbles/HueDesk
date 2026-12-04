@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- Enkel voor het icoon naast de klok (NotifyIcon); zit in .NET zelf, geen extra pakket -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Zodat het project ook op Linux/CI gecompileerd kan worden (draaien kan enkel op Windows) -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>HueDesk</AssemblyName>
+    <RootNamespace>HueDesk</RootNamespace>
+    <Version>0.4.0</Version>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Windows Forms niet overal automatisch importeren: botst met WPF (Color, Brush, Application, ...) -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Resource Include="app.ico" />
+  </ItemGroup>
+
+</Project>

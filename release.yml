@@ -1,0 +1,44 @@
+# Bouwt HueDesk.exe (één bestand, .NET zit erin) en zet die bij een GitHub Release.
+# Gebruik: maak een tag, bv.  git tag v0.3.0  &&  git push origin v0.3.0
+# Handmatig starten kan ook (tab Actions -> Release -> Run workflow); de exe staat dan bij "Artifacts".
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish
+        shell: pwsh
+        run: |
+          $extra = @()
+          if ('${{ github.ref_type }}' -eq 'tag') { $extra += "-p:Version=$('${{ github.ref_name }}'.TrimStart('v'))" }
+          dotnet publish HueDesk/HueDesk.csproj -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true -p:DebugType=none @extra -o publish
+          Rename-Item publish/HueDesk.exe "HueDesk-win-x64.exe"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HueDesk-win-x64
+          path: publish/HueDesk-win-x64.exe
+
+      - name: GitHub Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: publish/HueDesk-win-x64.exe
+          generate_release_notes: true
