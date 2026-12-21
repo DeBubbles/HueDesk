@@ -48,7 +48,8 @@ even opening a window.
   scene schedules, ...), including the time, days and room(s)
 - Each room also lists its own automations
 - Turn automations on or off, or delete them
-- Creating and editing automations is still done in the Hue app
+- Edit the name, start/end time and days of automations that run at fixed times (pencil icon)
+- Creating automations is still done in the Hue app
 
 **Windows integration**
 - Tray icon (next to the clock) with a quick panel: all rooms on/off and dimming, plus "All off"
@@ -146,7 +147,7 @@ HueDesk/
 ## Limitations
 
 - Windows only, one bridge at a time
-- Automations can be viewed, switched on/off and deleted, but not created or edited yet; sensors and switches are not supported
+- Automations can be viewed, switched on/off, deleted and (for fixed times) edited, but not created yet; sensors and switches are not supported
 - No dynamic scenes and no screen or music sync
 - Existing scenes can be recalled and deleted, but not edited yet
 

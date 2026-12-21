@@ -122,6 +122,14 @@ public class HueClient : IDisposable
     public Task SetBehaviorEnabledAsync(string id, bool enabled) =>
         PutAsync($"behavior_instance/{id}", new JsonObject { ["enabled"] = enabled });
 
+    /// <summary>Past naam en configuratie van een automation aan. De configuratie moet volledig zijn (de bridge vervangt ze).</summary>
+    public Task UpdateBehaviorInstanceAsync(string id, string name, JsonObject configuration) =>
+        PutAsync($"behavior_instance/{id}", new JsonObject
+        {
+            ["metadata"] = new JsonObject { ["name"] = name },
+            ["configuration"] = configuration
+        });
+
     public Task DeleteBehaviorInstanceAsync(string id) => DeleteAsync($"behavior_instance/{id}");
 
     public Task SetSmartSceneEnabledAsync(string id, bool enabled) =>

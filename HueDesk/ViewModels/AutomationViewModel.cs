@@ -60,8 +60,36 @@ public class AutomationViewModel : ObservableObject
         IsSmartScene = isSmartScene;
     }
 
+    private JsonObject? _config;
+
+    /// <summary>Tijden en dagen van deze automation kunnen hier aangepast worden (enkel bij vaste tijdstippen).</summary>
+    public bool CanEdit => !IsSmartScene && AutomationEditor.CanEdit(_config);
+
+    /// <summary>Huidige waarden voor het bewerk-venster, of null als deze automation niet bewerkbaar is.</summary>
+    public AutomationEdit? BuildEdit() => IsSmartScene ? null : AutomationEditor.Read(Name, _config);
+
+    /// <summary>Stuurt de aangepaste waarden naar de bridge. De bestaande configuratie blijft behouden, enkel naam, tijden en dagen veranderen.</summary>
+    public async Task ApplyEditAsync(AutomationEdit edit)
+    {
+        if (_config == null) return;
+        JsonObject? updated = AutomationEditor.Apply(_config, edit);
+        if (updated == null) throw new HueException(Loc.T("edit_invalid"));
+
+        string name = edit.Name.Trim();
+        if (name.Length == 0) name = Name;
+        if (name.Length > 32) name = name[..32];
+
+        await _client.UpdateBehaviorInstanceAsync(Id, name, updated);
+        // Meteen tonen; de volgende verversing bevestigt het met wat de bridge echt heeft.
+        _config = updated;
+        _details = updated;
+        Name = name;
+        RaiseTexts();
+    }
+
     public void Update(HueBehaviorInstance instance, string? scriptName, HashSet<string> roomIds, string roomNames)
     {
+        _config = instance.Configuration;
         _details = instance.Configuration;
         _scriptName = scriptName;
         _status = instance.Status;
@@ -72,6 +100,7 @@ public class AutomationViewModel : ObservableObject
 
     public void Update(HueSmartScene scene, HashSet<string> roomIds, string roomNames)
     {
+        _config = null;
         _details = scene.WeekTimeslots;
         _scriptName = null;
         _status = null;
@@ -99,6 +128,7 @@ public class AutomationViewModel : ObservableObject
         OnPropertyChanged(nameof(HasError));
         OnPropertyChanged(nameof(ErrorText));
         OnPropertyChanged(nameof(ScriptName));
+        OnPropertyChanged(nameof(CanEdit));
     }
 
     public Task DeleteAsync() =>

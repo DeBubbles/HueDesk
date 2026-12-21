@@ -51,6 +51,7 @@ public class MainViewModel : ObservableObject
 
     public ICommand ShowRoomsCommand { get; }
     public ICommand ShowAutomationsCommand { get; }
+    public ICommand EditAutomationCommand { get; }
     public ICommand DeleteAutomationCommand { get; }
 
     private Screen _screen = Screen.Loading;
@@ -379,6 +380,15 @@ public class MainViewModel : ObservableObject
         {
             ShowAutomations = true;
             _automationsStale = true; // meteen vers laden bij het openen van het tabblad
+            await RefreshAsync();
+        });
+        EditAutomationCommand = new RelayCommand(async p =>
+        {
+            if (p is not AutomationViewModel automation || automation.BuildEdit() is not AutomationEdit edit) return;
+            var dialog = new AutomationEditWindow(edit) { Owner = System.Windows.Application.Current.MainWindow };
+            if (dialog.ShowDialog() != true) return;
+            await automation.ApplyEditAsync(edit);
+            _automationsStale = true;
             await RefreshAsync();
         });
         DeleteAutomationCommand = new RelayCommand(async p =>
