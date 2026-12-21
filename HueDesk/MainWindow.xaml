@@ -145,6 +145,46 @@
             </Border>
         </DataTemplate>
 
+        <!-- ===== Automation (rij met aan/uit-schakelaar) ===== -->
+        <DataTemplate x:Key="AutomationRow" DataType="{x:Type vm:AutomationViewModel}">
+            <Border Background="{StaticResource Surface}" CornerRadius="14" Padding="18,12,10,12" Margin="0,0,16,10"
+                    Width="620" HorizontalAlignment="Left">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
+                        <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Summary}" Foreground="{StaticResource Text}" Opacity="0.85" Margin="0,2,0,0"
+                                   Visibility="{Binding HasSummary, Converter={StaticResource BoolToVisibility}}"/>
+                        <TextBlock Text="{Binding RoomsText}" Foreground="{StaticResource SubText}" FontSize="12" Margin="0,2,0,0"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding ScriptName}" Foreground="{StaticResource SubText}" FontSize="12" Opacity="0.7"
+                                   TextTrimming="CharacterEllipsis"
+                                   Visibility="{Binding ScriptName, Converter={StaticResource NullToVisibility}}"/>
+                        <TextBlock Text="{Binding ErrorText}" Foreground="#FFFF8A80" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}"/>
+                    </StackPanel>
+                    <ToggleButton Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding IsEnabled}"
+                                  VerticalAlignment="Center" ToolTip="{l:T automation_toggle_tooltip}"/>
+                    <Button Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                            Width="34" Height="34" Margin="6,0,0,0" VerticalAlignment="Center" ToolTip="{l:T delete_automation_tooltip}"
+                            Command="{Binding DataContext.DeleteAutomationCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                            CommandParameter="{Binding}"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- Tabknop op het hoofdscherm -->
+        <Style x:Key="TabButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource SubText}"/>
+            <Setter Property="Padding" Value="16,7"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+        </Style>
+
         <ItemsPanelTemplate x:Key="Wrap">
             <WrapPanel/>
         </ItemsPanelTemplate>
@@ -276,15 +316,60 @@
         </ScrollViewer>
 
         <!-- ===== Hoofdscherm: alle rooms en zones ===== -->
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,0,8,0"
-                      Visibility="{Binding Screen, Converter={StaticResource EqualsToVisibility}, ConverterParameter=Home}">
-            <StackPanel Margin="0,0,0,24">
-                <TextBlock Text="{l:T rooms}" Style="{StaticResource H2}"/>
-                <ItemsControl ItemsSource="{Binding Rooms}" ItemTemplate="{StaticResource RoomCard}" ItemsPanel="{StaticResource Wrap}"/>
-                <TextBlock Text="{l:T zones}" Style="{StaticResource H2}" Visibility="{Binding HasZones, Converter={StaticResource BoolToVisibility}}"/>
-                <ItemsControl ItemsSource="{Binding Zones}" ItemTemplate="{StaticResource RoomCard}" ItemsPanel="{StaticResource Wrap}"/>
+        <Grid Grid.Row="1" Visibility="{Binding Screen, Converter={StaticResource EqualsToVisibility}, ConverterParameter=Home}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Tabs: rooms en zones / automations -->
+            <StackPanel Orientation="Horizontal" Margin="24,6,0,2">
+                <Button Content="{l:T rooms}" Command="{Binding ShowRoomsCommand}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource TabButton}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ShowRooms}" Value="True">
+                                    <Setter Property="Background" Value="{StaticResource SurfaceHover}"/>
+                                    <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Content="{l:T automations}" Command="{Binding ShowAutomationsCommand}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource TabButton}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ShowAutomations}" Value="True">
+                                    <Setter Property="Background" Value="{StaticResource SurfaceHover}"/>
+                                    <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
             </StackPanel>
-        </ScrollViewer>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,0,8,0"
+                          Visibility="{Binding ShowRooms, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel Margin="0,0,0,24">
+                    <TextBlock Text="{l:T rooms}" Style="{StaticResource H2}"/>
+                    <ItemsControl ItemsSource="{Binding Rooms}" ItemTemplate="{StaticResource RoomCard}" ItemsPanel="{StaticResource Wrap}"/>
+                    <TextBlock Text="{l:T zones}" Style="{StaticResource H2}" Visibility="{Binding HasZones, Converter={StaticResource BoolToVisibility}}"/>
+                    <ItemsControl ItemsSource="{Binding Zones}" ItemTemplate="{StaticResource RoomCard}" ItemsPanel="{StaticResource Wrap}"/>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Alle automations van de bridge -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,0,8,0"
+                          Visibility="{Binding ShowAutomations, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel Margin="0,10,0,24">
+                    <ItemsControl ItemsSource="{Binding Automations}" ItemTemplate="{StaticResource AutomationRow}"/>
+                    <TextBlock Text="{l:T no_automations_all}" Foreground="{StaticResource SubText}" Margin="4,8,0,0"
+                               Visibility="{Binding Automations.Count, Converter={StaticResource EqualsToVisibility}, ConverterParameter=0}"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
 
         <!-- ===== Room: scenes + lampen, rechts het kleurpaneel ===== -->
         <Grid Grid.Row="1" Visibility="{Binding Screen, Converter={StaticResource EqualsToVisibility}, ConverterParameter=Room}">
@@ -319,6 +404,11 @@
                     <ItemsControl ItemsSource="{Binding Scenes}" ItemTemplate="{StaticResource SceneCard}" ItemsPanel="{StaticResource Wrap}"/>
                     <TextBlock Text="{l:T no_scenes}" Foreground="{StaticResource SubText}" Margin="4,0,0,0"
                                Visibility="{Binding Scenes.Count, Converter={StaticResource EqualsToVisibility}, ConverterParameter=0}"/>
+
+                    <TextBlock Text="{l:T automations}" Style="{StaticResource H2}"/>
+                    <ItemsControl ItemsSource="{Binding Automations}" ItemTemplate="{StaticResource AutomationRow}"/>
+                    <TextBlock Text="{l:T no_automations}" Foreground="{StaticResource SubText}" Margin="4,0,0,0"
+                               Visibility="{Binding Automations.Count, Converter={StaticResource EqualsToVisibility}, ConverterParameter=0}"/>
 
                     <TextBlock Text="{l:T lights}" Style="{StaticResource H2}"/>
                     <ItemsControl ItemsSource="{Binding Lights}" ItemTemplate="{StaticResource LightCard}" ItemsPanel="{StaticResource Wrap}"/>

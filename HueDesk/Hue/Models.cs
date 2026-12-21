@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace HueDesk.Hue;
@@ -146,6 +147,40 @@ public class HueScene
     [JsonPropertyName("group")] public ResourceRef? Group { get; set; }
     [JsonPropertyName("actions")] public List<SceneLightAction> Actions { get; set; } = new();
     [JsonPropertyName("status")] public SceneStatus? Status { get; set; }
+}
+
+/// <summary>
+/// Een automation uit de Hue-app (wake up, go to sleep, timer, ...). De <c>configuration</c> is per script anders
+/// en wordt daarom als los JSON-object bewaard.
+/// </summary>
+public class HueBehaviorInstance
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("script_id")] public string ScriptId { get; set; } = "";
+    [JsonPropertyName("enabled")] public bool Enabled { get; set; }
+    [JsonPropertyName("status")] public string? Status { get; set; }
+    [JsonPropertyName("last_error")] public string? LastError { get; set; }
+    [JsonPropertyName("metadata")] public Metadata? Metadata { get; set; }
+    [JsonPropertyName("configuration")] public JsonObject? Configuration { get; set; }
+    [JsonPropertyName("dependees")] public JsonArray? Dependees { get; set; }
+}
+
+/// <summary>Het type automation waarop een <see cref="HueBehaviorInstance"/> gebaseerd is.</summary>
+public class HueBehaviorScript
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("metadata")] public Metadata? Metadata { get; set; }
+}
+
+/// <summary>Een scene op een schema (in de Hue-app: "scene schedule" of slimme scene).</summary>
+public class HueSmartScene
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("metadata")] public Metadata? Metadata { get; set; }
+    [JsonPropertyName("group")] public ResourceRef? Group { get; set; }
+    [JsonPropertyName("week_timeslots")] public JsonArray? WeekTimeslots { get; set; }
+    /// <summary>"active" of "inactive".</summary>
+    [JsonPropertyName("state")] public string? State { get; set; }
 }
 
 /// <summary>Antwoord van https://discovery.meethue.com</summary>

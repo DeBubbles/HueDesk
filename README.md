@@ -43,6 +43,13 @@ even opening a window.
 - Delete scenes with a right-click
 - New scenes also show up in the official Hue app
 
+**Automations**
+- **Automations** tab on the home screen with every automation from the Hue app (wake up, go to sleep, timers,
+  scene schedules, ...), including the time, days and room(s)
+- Each room also lists its own automations
+- Turn automations on or off, or delete them
+- Creating and editing automations is still done in the Hue app
+
 **Windows integration**
 - Tray icon (next to the clock) with a quick panel: all rooms on/off and dimming, plus "All off"
 - Global hotkeys (configurable): by default `Ctrl+Alt+H` for the quick panel and `Ctrl+Alt+U` for all lights off
@@ -139,7 +146,7 @@ HueDesk/
 ## Limitations
 
 - Windows only, one bridge at a time
-- No automations, timers, sensors or switches (set those up in the Hue app)
+- Automations can be viewed, switched on/off and deleted, but not created or edited yet; sensors and switches are not supported
 - No dynamic scenes and no screen or music sync
 - Existing scenes can be recalled and deleted, but not edited yet
 

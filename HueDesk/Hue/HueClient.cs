@@ -106,6 +106,36 @@ public class HueClient : IDisposable
             throw new HueException(Localization.Loc.T("err_delete_scene", (int)resp.StatusCode, await resp.Content.ReadAsStringAsync()));
     }
 
+    // ===== Automations =====
+
+    /// <summary>Haalt een resource op en geeft null terug als dat mislukt (bv. oudere bridge zonder deze resource).</summary>
+    private async Task<List<T>?> TryGetAsync<T>(string resource)
+    {
+        try { return await GetAsync<T>(resource); }
+        catch { return null; }
+    }
+
+    public Task<List<HueBehaviorInstance>?> TryGetBehaviorInstancesAsync() => TryGetAsync<HueBehaviorInstance>("behavior_instance");
+    public Task<List<HueBehaviorScript>?> TryGetBehaviorScriptsAsync() => TryGetAsync<HueBehaviorScript>("behavior_script");
+    public Task<List<HueSmartScene>?> TryGetSmartScenesAsync() => TryGetAsync<HueSmartScene>("smart_scene");
+
+    public Task SetBehaviorEnabledAsync(string id, bool enabled) =>
+        PutAsync($"behavior_instance/{id}", new JsonObject { ["enabled"] = enabled });
+
+    public Task DeleteBehaviorInstanceAsync(string id) => DeleteAsync($"behavior_instance/{id}");
+
+    public Task SetSmartSceneEnabledAsync(string id, bool enabled) =>
+        PutAsync($"smart_scene/{id}", new JsonObject { ["recall"] = new JsonObject { ["action"] = enabled ? "activate" : "deactivate" } });
+
+    public Task DeleteSmartSceneAsync(string id) => DeleteAsync($"smart_scene/{id}");
+
+    private async Task DeleteAsync(string path)
+    {
+        using HttpResponseMessage resp = await _http.DeleteAsync(path);
+        if (!resp.IsSuccessStatusCode)
+            throw new HueException(Localization.Loc.T("err_delete_automation", (int)resp.StatusCode, await resp.Content.ReadAsStringAsync()));
+    }
+
     private static JsonObject XyNode(XY xy) =>
         new() { ["xy"] = new JsonObject { ["x"] = Math.Round(xy.X, 4), ["y"] = Math.Round(xy.Y, 4) } };
 

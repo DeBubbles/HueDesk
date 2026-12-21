@@ -27,6 +27,32 @@ public class MainViewModel : ObservableObject
     public ObservableCollection<RoomViewModel> Rooms { get; } = new();
     public ObservableCollection<RoomViewModel> Zones { get; } = new();
 
+    // ===== Automations =====
+
+    /// <summary>Alle automations van de bridge (ook die van het hele huis), op naam.</summary>
+    public ObservableCollection<AutomationViewModel> Automations { get; } = new();
+    private readonly Dictionary<string, AutomationViewModel> _automationVms = new();
+    private Dictionary<string, string>? _scriptNames;
+    private DateTime _lastAutomationsFetch = DateTime.MinValue;
+    private bool _automationsStale = true;
+
+    private bool _showAutomations;
+    /// <summary>Tabblad op het hoofdscherm: false = rooms en zones, true = automations.</summary>
+    public bool ShowAutomations
+    {
+        get => _showAutomations;
+        private set
+        {
+            if (!SetProperty(ref _showAutomations, value)) return;
+            OnPropertyChanged(nameof(ShowRooms));
+        }
+    }
+    public bool ShowRooms => !_showAutomations;
+
+    public ICommand ShowRoomsCommand { get; }
+    public ICommand ShowAutomationsCommand { get; }
+    public ICommand DeleteAutomationCommand { get; }
+
     private Screen _screen = Screen.Loading;
     public Screen Screen
     {
@@ -348,6 +374,25 @@ public class MainViewModel : ObservableObject
             await RefreshAsync();
         });
 
+        ShowRoomsCommand = new RelayCommand(() => ShowAutomations = false);
+        ShowAutomationsCommand = new RelayCommand(async () =>
+        {
+            ShowAutomations = true;
+            _automationsStale = true; // meteen vers laden bij het openen van het tabblad
+            await RefreshAsync();
+        });
+        DeleteAutomationCommand = new RelayCommand(async p =>
+        {
+            if (p is not AutomationViewModel automation) return;
+            var answer = System.Windows.MessageBox.Show(
+                Loc.T("delete_automation_confirm", automation.Name),
+                Loc.T("delete_automation_title"), System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question);
+            if (answer != System.Windows.MessageBoxResult.Yes) return;
+            await automation.DeleteAsync();
+            _automationsStale = true;
+            await RefreshAsync();
+        });
+
         _pollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         _pollTimer.Tick += async (s, e) => await RefreshAsync();
     }
@@ -368,6 +413,10 @@ public class MainViewModel : ObservableObject
     {
         _client?.Dispose();
         _client = new HueClient(config.Ip, config.ApiKey);
+        _scriptNames = null;
+        _automationsStale = true;
+        _automationVms.Clear();
+        Automations.Clear();
         BridgeName = string.IsNullOrWhiteSpace(config.Name) ? config.Ip : config.Name;
         OnPropertyChanged(nameof(HasBridge));
         OnPropertyChanged(nameof(PairTitle));
@@ -416,6 +465,17 @@ public class MainViewModel : ObservableObject
             RaiseSummary();
 
             if (_messageKind == MessageKind.Connection) Message = null;
+
+            // Automations veranderen zelden: niet bij elke poll opnieuw ophalen, en een fout hier mag de rest niet storen.
+            try
+            {
+                await RefreshAutomationsAsync(roomsTask.Result.Concat(zonesTask.Result).ToList(),
+                    devicesTask.Result, lightsTask.Result, scenes);
+            }
+            catch
+            {
+                // Bij de volgende ronde opnieuw proberen.
+            }
         }
         catch (Exception ex)
         {
@@ -453,6 +513,122 @@ public class MainViewModel : ObservableObject
             vm.UpdateState(vm.GroupedLightId != null && grouped.TryGetValue(vm.GroupedLightId, out HueGroupedLight? g) ? g : null);
         }
     }
+
+    private async Task RefreshAutomationsAsync(List<HueGroup> groups, List<HueDevice> devices, List<HueLight> lights, List<HueScene> scenes)
+    {
+        if (_client == null) return;
+        if (!_automationsStale && (DateTime.Now - _lastAutomationsFetch).TotalSeconds < 15) return;
+
+        Task<List<HueBehaviorInstance>?> instancesTask = _client.TryGetBehaviorInstancesAsync();
+        Task<List<HueSmartScene>?> smartTask = _client.TryGetSmartScenesAsync();
+        await Task.WhenAll(instancesTask, smartTask);
+        List<HueBehaviorInstance>? instances = instancesTask.Result;
+        List<HueSmartScene>? smartScenes = smartTask.Result;
+        if (instances == null && smartScenes == null) return; // niets gelukt: oude lijst laten staan
+
+        // De namen van de scripts veranderen niet; één keer ophalen is genoeg.
+        if (instances != null && (_scriptNames == null || instances.Any(i => !_scriptNames.ContainsKey(i.ScriptId))))
+        {
+            List<HueBehaviorScript>? scripts = await _client.TryGetBehaviorScriptsAsync();
+            if (scripts != null)
+                _scriptNames = scripts.Where(s => s.Metadata?.Name != null).ToDictionary(s => s.Id, s => s.Metadata!.Name, StringComparer.OrdinalIgnoreCase);
+        }
+
+        _lastAutomationsFetch = DateTime.Now;
+        _automationsStale = false;
+
+        Dictionary<string, HashSet<string>> owners = BuildOwnerMap(groups, devices, lights, scenes);
+        Dictionary<string, string> groupNames = groups.ToDictionary(g => g.Id, g => g.Metadata?.Name ?? Loc.T("default_room"));
+
+        var current = new List<AutomationViewModel>();
+
+        foreach (HueBehaviorInstance instance in instances ?? new List<HueBehaviorInstance>())
+        {
+            HashSet<string> roomIds = ResolveRooms(AutomationText.CollectRefs(instance.Configuration), owners);
+            if (roomIds.Count == 0 && instance.Dependees != null)
+                roomIds = ResolveRooms(AutomationText.CollectRefs(instance.Dependees), owners);
+
+            AutomationViewModel vm = GetAutomationVm(instance.Id, isSmartScene: false);
+            string? scriptName = _scriptNames != null && _scriptNames.TryGetValue(instance.ScriptId, out string? sn) ? sn : null;
+            vm.Update(instance, scriptName, roomIds, RoomNamesText(roomIds, groupNames));
+            current.Add(vm);
+        }
+
+        foreach (HueSmartScene smart in smartScenes ?? new List<HueSmartScene>())
+        {
+            var roomIds = new HashSet<string>();
+            if (smart.Group != null && groupNames.ContainsKey(smart.Group.Rid)) roomIds.Add(smart.Group.Rid);
+
+            AutomationViewModel vm = GetAutomationVm(smart.Id, isSmartScene: true);
+            vm.Update(smart, roomIds, RoomNamesText(roomIds, groupNames));
+            current.Add(vm);
+        }
+
+        // Verdwenen automations opruimen; alleen weglaten als de bijbehorende lijst echt opgehaald is.
+        foreach (string gone in _automationVms.Where(kv => !current.Contains(kv.Value) &&
+                     (kv.Value.IsSmartScene ? smartScenes != null : instances != null)).Select(kv => kv.Key).ToList())
+            _automationVms.Remove(gone);
+        List<AutomationViewModel> all = _automationVms.Values
+            .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+        AutomationViewModel.SyncOrdered(Automations, all);
+        foreach (RoomViewModel room in Rooms.Concat(Zones))
+            room.SyncAutomations(all.Where(a => a.RoomIds.Contains(room.Id)).ToList());
+    }
+
+    private AutomationViewModel GetAutomationVm(string id, bool isSmartScene)
+    {
+        if (!_automationVms.TryGetValue(id, out AutomationViewModel? vm))
+        {
+            vm = new AutomationViewModel(_client!, id, isSmartScene);
+            _automationVms[id] = vm;
+        }
+        return vm;
+    }
+
+    /// <summary>
+    /// Koppelt elk resource-id (device, lamp, grouped_light, scene, ...) aan de room(s) of zone(s) waar het bij hoort,
+    /// zodat een automation die naar een lamp of scene verwijst toch bij de juiste room terechtkomt.
+    /// </summary>
+    private static Dictionary<string, HashSet<string>> BuildOwnerMap(List<HueGroup> groups, List<HueDevice> devices,
+        List<HueLight> lights, List<HueScene> scenes)
+    {
+        var map = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        void Add(string rid, string groupId)
+        {
+            if (!map.TryGetValue(rid, out HashSet<string>? set)) map[rid] = set = new HashSet<string>();
+            set.Add(groupId);
+        }
+
+        Dictionary<string, HueDevice> deviceById = devices.ToDictionary(d => d.Id);
+        foreach (HueGroup group in groups)
+        {
+            Add(group.Id, group.Id);
+            foreach (ResourceRef service in group.Services) Add(service.Rid, group.Id);
+            foreach (ResourceRef child in group.Children)
+            {
+                Add(child.Rid, group.Id);
+                if (child.Rtype == "device" && deviceById.TryGetValue(child.Rid, out HueDevice? device))
+                    foreach (ResourceRef service in device.Services) Add(service.Rid, group.Id);
+            }
+        }
+        foreach (HueScene scene in scenes)
+            if (scene.Group != null && map.ContainsKey(scene.Group.Rid))
+                foreach (string groupId in map[scene.Group.Rid].ToList()) Add(scene.Id, groupId);
+        return map;
+    }
+
+    private static HashSet<string> ResolveRooms(IEnumerable<(string Rid, string Rtype)> refs, Dictionary<string, HashSet<string>> owners)
+    {
+        var result = new HashSet<string>();
+        foreach ((string rid, _) in refs)
+            if (owners.TryGetValue(rid, out HashSet<string>? groupIds))
+                result.UnionWith(groupIds);
+        return result;
+    }
+
+    private static string RoomNamesText(HashSet<string> roomIds, Dictionary<string, string> groupNames) =>
+        string.Join(", ", roomIds.Where(groupNames.ContainsKey).Select(id => groupNames[id]).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase));
 
     /// <summary>Rooms bevatten devices (met een light-service), zones bevatten rechtstreeks lights.</summary>
     private static IEnumerable<HueLight> LightsOf(HueGroup group, Dictionary<string, HueDevice> devices, Dictionary<string, HueLight> lights)
@@ -703,6 +879,7 @@ public class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(VersionText));
         RaiseSummary();
         foreach (RoomViewModel room in Rooms.Concat(Zones)) room.RaiseTexts();
+        foreach (AutomationViewModel automation in _automationVms.Values) automation.RaiseTexts();
         foreach (SceneTemplateViewModel t in WhiteTemplates.Concat(ColorTemplates)) t.RaiseName();
         foreach (HotKeySettingViewModel h in HotKeySettings) h.RaiseTexts();
         foreach (LanguageItemViewModel l in Languages) l.Raise();

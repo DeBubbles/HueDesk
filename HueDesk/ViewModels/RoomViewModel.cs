@@ -34,6 +34,12 @@ public class RoomViewModel : ObservableObject
     }
     public ObservableCollection<SceneViewModel> Scenes { get; } = new();
 
+    /// <summary>Automations die bij deze room of zone horen (dezelfde objecten als op het automations-tabblad).</summary>
+    public ObservableCollection<AutomationViewModel> Automations { get; } = new();
+
+    public void SyncAutomations(IReadOnlyList<AutomationViewModel> automations) =>
+        AutomationViewModel.SyncOrdered(Automations, automations);
+
     private bool _isOn;
     public bool IsOn
     {
