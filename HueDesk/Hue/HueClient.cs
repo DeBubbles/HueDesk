@@ -130,6 +130,25 @@ public class HueClient : IDisposable
             ["configuration"] = configuration
         });
 
+    /// <summary>Maakt een nieuwe automation aan (aan) op basis van een script. Geeft het id terug.</summary>
+    public async Task<string?> CreateBehaviorInstanceAsync(string scriptId, string name, JsonObject configuration)
+    {
+        var body = new JsonObject
+        {
+            ["type"] = "behavior_instance",
+            ["script_id"] = scriptId,
+            ["enabled"] = true,
+            ["metadata"] = new JsonObject { ["name"] = name },
+            ["configuration"] = configuration
+        };
+        using var content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+        using HttpResponseMessage resp = await _http.PostAsync("behavior_instance", content);
+        string text = await resp.Content.ReadAsStringAsync();
+        if (!resp.IsSuccessStatusCode)
+            throw new HueException(Localization.Loc.T("err_create_automation", (int)resp.StatusCode, text));
+        return JsonNode.Parse(text)?["data"]?.AsArray().FirstOrDefault()?["rid"]?.GetValue<string>();
+    }
+
     public Task DeleteBehaviorInstanceAsync(string id) => DeleteAsync($"behavior_instance/{id}");
 
     public Task SetSmartSceneEnabledAsync(string id, bool enabled) =>

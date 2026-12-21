@@ -147,16 +147,21 @@
 
         <!-- ===== Automation (rij met aan/uit-schakelaar) ===== -->
         <DataTemplate x:Key="AutomationRow" DataType="{x:Type vm:AutomationViewModel}">
-            <Border Background="{StaticResource Surface}" CornerRadius="14" Padding="18,12,10,12" Margin="0,0,16,10"
-                    Width="620" HorizontalAlignment="Left">
+            <Border Background="{StaticResource Surface}" CornerRadius="14" Margin="0,0,16,10"
+                    Width="620" HorizontalAlignment="Left" ClipToBounds="True">
                 <Grid>
+                    <!-- De hele rij is klikbaar om te bewerken -->
+                    <Button Style="{StaticResource CardButton}" ToolTip="{l:T edit_automation_tooltip}"
+                            Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibility}}"
+                            Command="{Binding DataContext.EditAutomationCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                            CommandParameter="{Binding}"/>
+                <Grid Margin="18,12,14,12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,14,0" IsHitTestVisible="False">
                         <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Text="{Binding Summary}" Foreground="{StaticResource Text}" Opacity="0.85" Margin="0,2,0,0"
                                    Visibility="{Binding HasSummary, Converter={StaticResource BoolToVisibility}}"/>
@@ -170,15 +175,17 @@
                     </StackPanel>
                     <ToggleButton Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding IsEnabled}"
                                   VerticalAlignment="Center" ToolTip="{l:T automation_toggle_tooltip}"/>
-                    <Button Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="14"
-                            Width="34" Height="34" Margin="6,0,0,0" VerticalAlignment="Center" ToolTip="{l:T edit_automation_tooltip}"
-                            Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibility}}"
-                            Command="{Binding DataContext.EditAutomationCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                            CommandParameter="{Binding}"/>
-                    <Button Grid.Column="3" Style="{StaticResource IconButton}" Content="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="14"
-                            Width="34" Height="34" Margin="2,0,0,0" VerticalAlignment="Center" ToolTip="{l:T delete_automation_tooltip}"
+                    <!-- Duidelijke verwijderknop (rood) -->
+                    <Button Grid.Column="2" Style="{StaticResource FlatButton}" Background="#FF4A2024" Foreground="#FFFF9A9A"
+                            Padding="12,6" Margin="14,0,0,0" VerticalAlignment="Center" ToolTip="{l:T delete_automation_tooltip}"
                             Command="{Binding DataContext.DeleteAutomationCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                            CommandParameter="{Binding}"/>
+                            CommandParameter="{Binding}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                            <TextBlock Text="{l:T delete}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -370,6 +377,8 @@
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,0,8,0"
                           Visibility="{Binding ShowAutomations, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel Margin="0,10,0,24">
+                    <Button Style="{StaticResource FlatButton}" Content="{l:T add}" Padding="12,5" Margin="0,0,0,12" HorizontalAlignment="Left"
+                            Command="{Binding AddAutomationCommand}" ToolTip="{l:T add_automation_tooltip}"/>
                     <ItemsControl ItemsSource="{Binding Automations}" ItemTemplate="{StaticResource AutomationRow}"/>
                     <TextBlock Text="{l:T no_automations_all}" Foreground="{StaticResource SubText}" Margin="4,8,0,0"
                                Visibility="{Binding Automations.Count, Converter={StaticResource EqualsToVisibility}, ConverterParameter=0}"/>
@@ -411,7 +420,12 @@
                     <TextBlock Text="{l:T no_scenes}" Foreground="{StaticResource SubText}" Margin="4,0,0,0"
                                Visibility="{Binding Scenes.Count, Converter={StaticResource EqualsToVisibility}, ConverterParameter=0}"/>
 
-                    <TextBlock Text="{l:T automations}" Style="{StaticResource H2}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{l:T automations}" Style="{StaticResource H2}"/>
+                        <Button Style="{StaticResource FlatButton}" Content="{l:T add}" Padding="12,5" Margin="14,0,0,0" VerticalAlignment="Center"
+                                Command="{Binding DataContext.AddAutomationCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding}" ToolTip="{l:T add_automation_tooltip}"/>
+                    </StackPanel>
                     <ItemsControl ItemsSource="{Binding Automations}" ItemTemplate="{StaticResource AutomationRow}"/>
                     <TextBlock Text="{l:T no_automations}" Foreground="{StaticResource SubText}" Margin="4,0,0,0"
                                Visibility="{Binding Automations.Count, Converter={StaticResource EqualsToVisibility}, ConverterParameter=0}"/>

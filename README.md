@@ -48,8 +48,10 @@ even opening a window.
   scene schedules, ...), including the time, days and room(s)
 - Each room also lists its own automations
 - Turn automations on or off, or delete them
-- Edit the name, start/end time and days of automations that run at fixed times (pencil icon)
-- Creating automations is still done in the Hue app
+- Click an automation that runs at fixed times to edit its name, lights, start/end time and days
+- Add an automation that turns on a scene in a room or zone at fixed times and days, for the whole room or only
+  some of its lights (**+ Add**)
+- Changes show up in the official Hue app; other automation types (wake up, sensors, ...) are still created there
 
 **Windows integration**
 - Tray icon (next to the clock) with a quick panel: all rooms on/off and dimming, plus "All off"
@@ -81,6 +83,10 @@ You can reconnect later via **Settings → Bridge**.
 | Colour of a light | Open a room and click a light |
 | Add a scene | In a room: **+ Add** next to "Scenes" |
 | Delete a scene | Right-click the scene |
+| All automations | **Automations** tab on the home screen |
+| Add an automation | **+ Add** on the Automations tab, or next to "Automations" in a room |
+| Edit an automation | Click it |
+| Turn an automation on/off or delete it | The switch and **Delete** button on its row |
 | Back / forward | Mouse side buttons, or `Alt+←` / `Alt+→` |
 | Settings | Gear icon top right, or right-click the tray icon |
 | Quit | Right-click the tray icon → **Quit** |
@@ -108,11 +114,12 @@ To build a single self-contained exe, run `.\publish.ps1`. The result is `publis
 ### Releases
 
 The GitHub Actions workflow in `.github/workflows/release.yml` builds the exe and attaches it to a release
-whenever you push a version tag:
+whenever you push a version tag. Set `<Version>` in `HueDesk/HueDesk.csproj` to the new number, commit, and then:
 
 ```powershell
-git tag v0.5.0
-git push origin v0.5.0
+git push origin master
+git tag v0.6.0
+git push origin v0.6.0
 ```
 
 ## Where is data stored?
@@ -136,7 +143,7 @@ Built with C#, .NET 8 and WPF, without any external NuGet packages.
 ```
 HueDesk/
 ├── Hue/          Hue API client, models, colour conversion (RGB ↔ xy, mirek), icons, scene library, settings
-├── ViewModels/   Logic per screen: home, room, light (incl. gradient), scenes (MVVM)
+├── ViewModels/   Logic per screen: home, room, light (incl. gradient), scenes, automations (MVVM)
 ├── Services/     Tray icon, global hotkeys, start with Windows
 ├── Controls/     Colour wheel, white bar, line icons, converters
 ├── Themes/       Dark theme
@@ -147,7 +154,8 @@ HueDesk/
 ## Limitations
 
 - Windows only, one bridge at a time
-- Automations can be viewed, switched on/off, deleted and (for fixed times) edited, but not created yet; sensors and switches are not supported
+- Only automations that run at fixed times can be edited, and only "scene at fixed times" automations can be
+  created; sensors and switches are not supported
 - No dynamic scenes and no screen or music sync
 - Existing scenes can be recalled and deleted, but not edited yet
 
@@ -156,6 +164,8 @@ HueDesk/
 - [x] Tray icon, quick panel, All off, hotkeys, start with Windows
 - [x] Guided bridge setup on first start
 - [x] English, Dutch, French and German interface
+- [x] Automations: view, switch on/off, add, edit and delete
+- [ ] More automation types (wake up, sunrise/sunset)
 - [ ] Instant updates via the bridge's EventStream instead of polling every 3 seconds
 - [ ] Automatic reconnect and a clear connection status
 - [ ] Favourite scenes on the home screen

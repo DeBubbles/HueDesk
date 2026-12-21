@@ -51,6 +51,7 @@ public class MainViewModel : ObservableObject
 
     public ICommand ShowRoomsCommand { get; }
     public ICommand ShowAutomationsCommand { get; }
+    public ICommand AddAutomationCommand { get; }
     public ICommand EditAutomationCommand { get; }
     public ICommand DeleteAutomationCommand { get; }
 
@@ -382,15 +383,37 @@ public class MainViewModel : ObservableObject
             _automationsStale = true; // meteen vers laden bij het openen van het tabblad
             await RefreshAsync();
         });
+        AddAutomationCommand = new RelayCommand(async p =>
+        {
+            if (_client == null) return;
+            // Vanuit een room: die room ligt vast. Vanuit het tabblad: kies uit alle rooms en zones.
+            List<RoomViewModel> rooms = p is RoomViewModel room ? new() { room } : Rooms.Concat(Zones).ToList();
+            if (rooms.Count == 0) return;
+
+            AutomationEdit edit = AutomationEdit.NewDefaults();
+            var dialog = new AutomationEditWindow(edit, rooms) { Owner = System.Windows.Application.Current.MainWindow };
+            if (dialog.ShowDialog() != true) return;
+
+            JsonObject configuration = AutomationEditor.Create(edit) ?? throw new HueException(Loc.T("edit_invalid"));
+            string name = edit.Name.Trim();
+            if (name.Length > 32) name = name[..32];
+            await _client.CreateBehaviorInstanceAsync(AutomationEditor.SceneTimerScriptId, name, configuration);
+            _automationsStale = true;
+            await RefreshAsync();
+        });
         EditAutomationCommand = new RelayCommand(async p =>
         {
             if (p is not AutomationViewModel automation || automation.BuildEdit() is not AutomationEdit edit) return;
-            var dialog = new AutomationEditWindow(edit) { Owner = System.Windows.Application.Current.MainWindow };
+            // Lampen kiezen kan alleen als we de room kennen; anders de lampen van de automation ongemoeid laten.
+            RoomViewModel? room = edit.CanPickLights ? Rooms.Concat(Zones).FirstOrDefault(r => r.Id == edit.RoomId) : null;
+            if (room == null) edit.CanPickLights = false;
+
+            var dialog = new AutomationEditWindow(edit, null, room) { Owner = System.Windows.Application.Current.MainWindow };
             if (dialog.ShowDialog() != true) return;
             await automation.ApplyEditAsync(edit);
             _automationsStale = true;
             await RefreshAsync();
-        });
+        }, p => p is AutomationViewModel a && a.CanEdit);
         DeleteAutomationCommand = new RelayCommand(async p =>
         {
             if (p is not AutomationViewModel automation) return;

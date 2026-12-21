@@ -14,9 +14,26 @@
             <DropShadowEffect BlurRadius="18" ShadowDepth="2" Opacity="0.5"/>
         </Border.Effect>
         <StackPanel Margin="26,22,26,22">
-            <TextBlock Text="{l:T edit_automation}" FontSize="20" FontWeight="SemiBold"/>
+            <TextBlock x:Name="TitleText" Text="{l:T edit_automation}" FontSize="20" FontWeight="SemiBold"/>
 
-            <TextBlock Text="{l:T name}" Foreground="{StaticResource SubText}" FontSize="12" Margin="0,18,0,4"/>
+            <!-- Alleen bij een nieuwe automation -->
+            <StackPanel x:Name="RoomPanel" Margin="0,16,0,0" Visibility="Collapsed">
+                <TextBlock Text="{l:T room_label}" Foreground="{StaticResource SubText}" FontSize="12" Margin="0,0,0,6"/>
+                <WrapPanel x:Name="RoomRow"/>
+            </StackPanel>
+            <StackPanel x:Name="ScenePanel" Margin="0,10,0,0" Visibility="Collapsed">
+                <TextBlock Text="{l:T scenes}" Foreground="{StaticResource SubText}" FontSize="12" Margin="0,0,0,6"/>
+                <WrapPanel x:Name="SceneRow"/>
+                <TextBlock x:Name="NoScenesText" Text="{l:T room_no_scenes_hint}" Foreground="{StaticResource SubText}" Visibility="Collapsed"/>
+            </StackPanel>
+
+            <!-- Lampen van de room: standaard allemaal, haal er af om er maar een paar te gebruiken -->
+            <StackPanel x:Name="LightsPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                <TextBlock Text="{l:T lights}" Foreground="{StaticResource SubText}" FontSize="12" Margin="0,0,0,6"/>
+                <WrapPanel x:Name="LightRow"/>
+            </StackPanel>
+
+            <TextBlock Text="{l:T name}" Foreground="{StaticResource SubText}" FontSize="12" Margin="0,12,0,4"/>
             <TextBox x:Name="NameBox" MaxLength="32" Background="{StaticResource SurfaceHover}"/>
 
             <Grid Margin="0,14,0,0">
